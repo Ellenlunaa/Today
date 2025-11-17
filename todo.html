@@ -1,0 +1,2898 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Mein Puzzle To-do-Board</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Schöne Schrift (optional, Internet nötig) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #17D9FF; /* neuer Hintergrund */
+            --card-bg: #ffffff;
+            --accent: #ff8a5c;
+            --accent-soft: #ffe3d4;
+            --accent-strong: #ff6a3c;
+            --text-main: #222;
+            --text-soft: #444;
+            --border-soft: #e0e2ef;
+            --daily: #ffd166;
+            --weekly: #06d6a0;
+            --monthly: #118ab2;
+
+            --prio-low: #7bc96f;
+            --prio-medium: #ffd166;
+            --prio-high: #ff6b6b;
+
+            /* Termine-Farben (anders als oben) */
+            --appt-color-1: #a29bfe;
+            --appt-color-2: #fd79a8;
+            --appt-color-3: #00cec9;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Poppins", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--text-main);
+            min-height: 100vh;
+            background: var(--bg);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* pinke Sterne im Hintergrund */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                    radial-gradient(circle, rgba(255,105,180,1) 0 2px, transparent 3px),
+                    radial-gradient(circle, rgba(255,105,180,0.9) 0 2px, transparent 3px),
+                    radial-gradient(circle, rgba(255,105,200,0.9) 0 2px, transparent 3px);
+            background-size: 120px 120px, 200px 200px, 160px 160px;
+            background-position:
+                    5% 15%,
+                    80% 10%,
+                    35% 80%;
+            opacity: 0.9; /* Sterne klar sichtbar */
+            z-index: -1;
+        }
+
+        header {
+            padding: 1.5rem 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            color: #111; /* gut lesbarer Text */
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.6rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        header h1 span.emoji {
+            font-size: 1.9rem;
+        }
+
+        header .date {
+            font-size: 0.9rem;
+            color: #222;
+        }
+
+        main {
+            padding: 0 2rem 2rem;
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr);
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 1100px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 18px;
+            padding: 1.2rem 1.3rem;
+            box-shadow: 0 14px 39px rgba(15, 33, 77, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+        }
+
+        .card h2 {
+            margin: 0 0 0.8rem;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.25rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            background: var(--accent-soft);
+            color: var(--accent-strong);
+        }
+
+        /* Formular zum Hinzufügen von Aufgaben */
+        #task-form {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) auto auto auto auto auto;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        #task-form input[type="text"],
+        #task-form input[type="time"],
+        #task-form input[type="date"],
+        #task-form select {
+            padding: 0.45rem 0.6rem;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            font-size: 0.85rem;
+            background: #f9f9ff;
+            outline: none;
+        }
+
+        #task-form input[type="text"]:focus,
+        #task-form input[type="time"]:focus,
+        #task-form input[type="date"]:focus,
+        #task-form select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(255, 138, 92, 0.3);
+        }
+
+        /* Prioritäts-Farbpunkte */
+        .priority-colors {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            justify-content: center;
+        }
+
+        .priority-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .priority-dot.low {
+            background: var(--prio-low);
+        }
+
+        .priority-dot.medium {
+            background: var(--prio-medium);
+        }
+
+        .priority-dot.high {
+            background: var(--prio-high);
+        }
+
+        .priority-dot.active {
+            border-color: #333;
+        }
+
+        #task-form button[type="submit"] {
+            border: none;
+            border-radius: 999px;
+            width: 42px;
+            height: 42px;
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 7px 18px rgba(255, 138, 92, 0.4);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #task-form button[type="submit"]:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(255, 138, 92, 0.5);
+        }
+
+        #task-form button[type="submit"]:active {
+            transform: translateY(0);
+            box-shadow: 0 5px 14px rgba(255, 138, 92, 0.4);
+        }
+
+        @media (max-width: 900px) {
+            #task-form {
+                grid-template-columns: 1fr 1fr;
+                grid-template-rows: auto auto auto auto;
+                grid-template-areas:
+                    "text text"
+                    "time date"
+                    "section section"
+                    "priority button";
+            }
+
+            #task-text { grid-area: text; }
+            #task-time { grid-area: time; }
+            #task-date { grid-area: date; }
+            #task-section { grid-area: section; }
+            .priority-colors { grid-area: priority; justify-content: flex-start; }
+            #task-form button[type="submit"] { grid-area: button; justify-self: flex-end; }
+        }
+
+        /* To-do Spalten */
+        .todo-columns {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.8rem;
+        }
+
+        @media (max-width: 1100px) {
+            .todo-columns {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .todo-column-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .todo-column-header span.label {
+            font-weight: 600;
+        }
+
+        .todo-column-header span.count {
+            font-size: 0.75rem;
+            color: var(--text-soft);
+        }
+
+        .todo-column {
+            padding: 0.5rem;
+            border-radius: 14px;
+            background: #f7f7ff;
+            border: 1px dashed rgba(177, 182, 216, 0.7);
+            min-height: 60px;
+        }
+
+        .todo-column.drag-over {
+            background: #e5e7ff;
+        }
+
+        .todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    /* etwa 8 Todos sichtbar, dann Scrollen */
+    max-height: calc(8 * 2.4rem);
+    overflow: auto;
+}
+
+        .todo-item {
+    background: white;
+    border-radius: 12px;
+    padding: 0.25rem 0.45rem;   /* weniger Höhe */
+    margin-bottom: 0.25rem;     /* enger zusammen */
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    cursor: grab;
+}
+
+        .todo-item.dragging {
+            opacity: 0.5;
+        }
+
+        .todo-item:active {
+            cursor: grabbing;
+        }
+
+        .todo-item.priority-high {
+            border-color: rgba(255, 107, 107, 0.7);
+            box-shadow: 0 4px 10px rgba(255, 107, 107, 0.15);
+        }
+
+        .todo-item.priority-medium {
+            border-color: rgba(255, 209, 102, 0.8);
+        }
+
+        .todo-item.priority-low {
+            border-color: rgba(123, 201, 111, 0.8);
+        }
+
+        .todo-item.done {
+            opacity: 0.7;
+            background: #f3f4ff;
+        }
+
+        .todo-main {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.12rem;
+            flex: 1;
+        }
+
+        .todo-main label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    flex-wrap: nowrap;   /* wichtig, damit Text + Checkbox in einer Zeile bleiben */
+}
+
+        .todo-main input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .todo-text {
+    word-break: normal;        /* kein hartes Wort-Brechen mehr */
+    white-space: nowrap;       /* alles in EINER Zeile */
+    overflow: hidden;          /* wenn es zu lang wird… */
+    text-overflow: ellipsis;   /* …zeige „…“ am Ende */
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+        .todo-item.done .todo-text {
+            text-decoration: line-through;
+            color: var(--text-soft);
+        }
+
+        .todo-time {
+            font-size: 0.75rem;
+            color: var(--text-soft);
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            background: #eef0ff;
+        }
+
+        .todo-date {
+            font-size: 0.75rem;
+            color: var(--text-soft);
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            background: #e9f7ff;
+        }
+
+        .todo-count {
+            font-size: 0.75rem;
+            color: #555;
+            padding: 0.12rem 0.45rem;
+            border-radius: 999px;
+            background: #f0e9ff;
+            cursor: pointer;
+        }
+
+      .todo-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    align-items: flex-end;
+}
+
+.todo-actions-row {
+    display: flex;
+    flex-direction: row;
+    gap: 0.15rem;
+    justify-content: flex-end;
+    width: 100%;
+}
+
+        .todo-actions button {
+    border: none;
+    border-radius: 999px;
+    width: 20px;          /* vorher 22px */
+    height: 20px;         /* vorher 22px */
+    font-size: 0.65rem;   /* leicht kleiner */
+    cursor: pointer;
+    background: #edf0ff;
+    color: #495099;
+    padding: 0;
+}
+
+        .todo-actions button.delete {
+            background: #ffe1e1;
+            color: #bf2130;
+        }
+
+        .todo-actions button.priority-toggle {
+            background: #fdf2d0;
+        }
+
+        .todo-actions button.add-subtask {
+            background: #e7f9f0;
+        }
+
+        .todo-actions button:hover {
+            filter: brightness(0.95);
+        }
+
+        .subtask-list {
+            list-style: none;
+            padding-left: 1.3rem;
+            margin: 0.2rem 0 0;
+            width: 100%;
+        }
+
+        .subtask-item {
+            background: #fafbff;
+            border-radius: 10px;
+            padding: 0.3rem 0.5rem;
+            margin-top: 0.2rem;
+            font-size: 0.8rem;
+            border: 1px solid #dde0ff;
+            display: flex;
+            justify-content: space-between;
+            gap: 0.3rem;
+        }
+
+        .subtask-item .todo-main label {
+            font-size: 0.8rem;
+        }
+
+        .toggle-children {
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        /* Puzzle & Notizen & Termine */
+
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        #puzzle-card {
+            position: relative;
+            overflow: hidden;
+        }
+
+        #puzzle {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            margin: 0.6rem auto 0.5rem;
+            aspect-ratio: 4 / 3;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+        }
+
+        /* Puzzle-Teile: jetzt einfache rechteckige Fotokacheln */
+        .puzzle-piece {
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            background-size: 300% 300%;
+            background-repeat: no-repeat;
+            /* keine Puzzle-Form mehr, einfach Rechtecke */
+        }
+
+        .puzzle-piece.visible {
+            opacity: 1;
+        }
+
+        .puzzle-piece:nth-child(1) { background-position: 0% 0%; }
+        .puzzle-piece:nth-child(2) { background-position: 50% 0%; }
+        .puzzle-piece:nth-child(3) { background-position: 100% 0%; }
+        .puzzle-piece:nth-child(4) { background-position: 0% 50%; }
+        .puzzle-piece:nth-child(5) { background-position: 50% 50%; }
+        .puzzle-piece:nth-child(6) { background-position: 100% 50%; }
+        .puzzle-piece:nth-child(7) { background-position: 0% 100%; }
+        .puzzle-piece:nth-child(8) { background-position: 50% 100%; }
+        .puzzle-piece:nth-child(9) { background-position: 100% 100%; }
+
+        #puzzle-controls {
+            display: flex;
+            justify-content: center;
+            margin-top: 0.4rem;
+        }
+
+        #puzzle-upload-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 0.25rem 0.8rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            background: #ffe6f8;
+            color: #c2188b;
+            box-shadow: 0 4px 10px rgba(194, 24, 139, 0.2);
+        }
+
+        #puzzle-upload-btn:hover {
+            filter: brightness(0.97);
+        }
+
+        .puzzle-info {
+            font-size: 0.8rem;
+            color: var(--text-soft);
+            text-align: center;
+            margin-top: 0.2rem;
+        }
+
+        .puzzle-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.25rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            background: #e7f9f0;
+            color: #118a5f;
+        }
+
+        /* Notizen mit Bär */
+        .notes-wrapper {
+            position: relative;
+        }
+
+        .notes-wrapper::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: url("sleeping-bear.png") no-repeat center bottom;
+            background-size: 160px auto;
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        #notes {
+            width: 100%;
+            min-height: 140px;
+            border-radius: 12px;
+            border: 1px solid var(--border-soft);
+            padding: 0.7rem 0.8rem;
+            font-family: inherit;
+            font-size: 0.85rem;
+            resize: vertical;
+            background: transparent;
+            position: relative;
+        }
+
+        #notes:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(255, 138, 92, 0.2);
+        }
+
+        /* Mülleimer */
+        .trash-zone {
+            margin-top: 0.8rem;
+            padding: 0.6rem 0.8rem;
+            border-radius: 14px;
+            border: 1px dashed #ffb3b3;
+            background: #fff5f5;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            justify-content: space-between;
+            color: #b32626;
+            cursor: pointer;
+        }
+
+        .trash-zone.drag-over {
+            background: #ffdede;
+        }
+
+        .trash-list {
+            margin-top: 0.4rem;
+            font-size: 0.8rem;
+            max-height: 180px;
+            overflow: auto;
+        }
+
+        .trash-list ul {
+            list-style: none;
+            padding-left: 0;
+            margin: 0;
+        }
+
+        .trash-list li {
+            padding: 0.2rem 0;
+            border-bottom: 1px solid #ffd1d1;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #222;
+            padding-bottom: 0.8rem;
+        }
+
+        /* Termine-Karte */
+        #appointments-card {
+            margin-top: 1rem;
+        }
+
+        #appointment-form {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) auto auto auto auto;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.8rem;
+        }
+
+        #appointment-form input[type="text"],
+        #appointment-form input[type="time"],
+        #appointment-form input[type="date"] {
+            padding: 0.45rem 0.6rem;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            font-size: 0.85rem;
+            background: #f9f9ff;
+            outline: none;
+        }
+
+        #appointment-form input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(255, 138, 92, 0.3);
+        }
+
+        .appt-colors {
+            display: flex;
+            gap: 0.3rem;
+            justify-content: center;
+        }
+
+        .appt-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .appt-dot.c1 { background: var(--appt-color-1); }
+        .appt-dot.c2 { background: var(--appt-color-2); }
+        .appt-dot.c3 { background: var(--appt-color-3); }
+
+        .appt-dot.active {
+            border-color: #333;
+        }
+
+        #appointment-form button[type="submit"] {
+            border: none;
+            border-radius: 999px;
+            width: 42px;
+            height: 42px;
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 7px 18px rgba(108, 92, 231, 0.4);
+        }
+
+        .appointment-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            max-height: 220px;
+            overflow: auto;
+        }
+
+        .appointment-item {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 0.4rem 0.6rem;
+            margin-bottom: 0.4rem;
+            display: flex;
+            justify-content: space-between;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+            border: 1px solid #dde0ff;
+            cursor: grab;
+        }
+
+        .appointment-item.dragging {
+            opacity: 0.5;
+        }
+
+        .appointment-main {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            flex: 1;
+        }
+
+        .appointment-title {
+            font-weight: 600;
+        }
+
+        .appointment-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            font-size: 0.75rem;
+        }
+
+        .appointment-meta span {
+            border-radius: 999px;
+            padding: 0.12rem 0.45rem;
+            background: #f2f2ff;
+        }
+
+        .appointment-color-tag {
+            border-radius: 999px;
+            padding: 0.12rem 0.45rem;
+            font-size: 0.75rem;
+            color: #fff;
+        }
+
+        .appointment-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.12rem;
+        }
+
+        .appointment-actions button {
+            border: none;
+            border-radius: 999px;
+            width: 24px;
+            height: 24px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            background: #edf0ff;
+            color: #495099;
+            padding: 0;
+        }
+
+        .appointment-actions button.delete {
+            background: #ffe1e1;
+            color: #bf2130;
+        }
+
+        /* Termine-Mülleimer */
+        #appt-trash {
+            margin-top: 0.6rem;
+        }
+
+        /* Blumen-Box (History) */
+        #flower-box {
+            position: fixed;
+            bottom: 1rem;
+            right: 1rem;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: #ffe6f9;
+            border: 2px solid #ff9ad9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(255, 0, 120, 0.3);
+            z-index: 50;
+        }
+
+        #flower-history {
+            position: fixed;
+            inset: 10% 10%;
+            background: rgba(255,255,255,0.98);
+            border-radius: 18px;
+            box-shadow: 0 18px 40px rgba(0,0,0,0.25);
+            padding: 1rem 1.2rem;
+            z-index: 60;
+            display: none;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        #flower-history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #flower-history-content {
+            overflow: auto;
+            max-height: calc(100% - 3rem);
+        }
+
+        .history-day {
+            border-radius: 12px;
+            border: 1px solid #eee;
+            padding: 0.6rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .history-day-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .history-puzzle {
+            width: 180px;
+            aspect-ratio: 4/3;
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1);
+            margin-bottom: 0.4rem;
+        }
+
+        /* History-Pieces: ebenfalls rechteckige Fotokacheln */
+        .history-piece {
+            background-size: 300% 300%;
+            background-repeat: no-repeat;
+            /* keine Puzzle-Form mehr */
+        }
+
+        .history-tasks {
+            font-size: 0.8rem;
+        }
+
+        .history-tasks ul {
+            list-style: none;
+            padding-left: 0;
+            margin: 0;
+        }
+
+        .history-tasks li {
+            margin-bottom: 0.2rem;
+        }
+
+        .history-count {
+            cursor: pointer;
+            background: #f0e9ff;
+            padding: 0.05rem 0.4rem;
+            border-radius: 999px;
+            margin-left: 0.3rem;
+        }
+
+        /* Lexikon Overlay */
+        #lexicon-button {
+            position: fixed;
+            bottom: 1rem;
+            left: 1rem;
+            width: 54px;
+            height: 54px;
+            border-radius: 18px;
+            background: #f7e6c0;
+            border: 2px solid #d4a84a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.7rem;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(212, 168, 74, 0.4);
+            z-index: 50;
+        }
+
+        #lexicon-overlay {
+            position: fixed;
+            inset: 8% 6%;
+            background: rgba(255,252,245,0.98);
+            border-radius: 18px;
+            box-shadow: 0 18px 40px rgba(0,0,0,0.25);
+            padding: 1rem 1.4rem;
+            z-index: 60;
+            display: none;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+
+        #lexicon-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #lexicon-form {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) auto auto auto;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.6rem;
+        }
+
+        #lexicon-form input[type="text"] {
+            padding: 0.45rem 0.6rem;
+            border-radius: 999px;
+            border: 1px solid var(--border-soft);
+            font-size: 0.85rem;
+            background: #fffdf4;
+            outline: none;
+        }
+
+        #lexicon-form input:focus {
+            border-color: #d4a84a;
+            box-shadow: 0 0 0 2px rgba(212, 168, 74, 0.3);
+        }
+
+        .lexicon-colors {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.2rem;
+        }
+
+        .lex-color-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            border: 2px solid transparent;
+            cursor: pointer;
+        }
+
+        .lex-color-dot.active {
+            border-color: #333;
+        }
+
+        #lexicon-form button[type="submit"] {
+            border: none;
+            border-radius: 999px;
+            width: 42px;
+            height: 42px;
+            font-size: 1.1rem;
+            background: linear-gradient(135deg, #d4a84a, #f5c769);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        #lexicon-search-wrapper {
+            margin-bottom: 0.4rem;
+        }
+
+        #lex-search {
+            width: 100%;
+            padding: 0.4rem 0.6rem;
+            border-radius: 999px;
+            border: 1px solid #e3d4a2;
+            font-size: 0.85rem;
+            background: #fffdf4;
+            outline: none;
+        }
+
+        #lex-search:focus {
+            border-color: #d4a84a;
+            box-shadow: 0 0 0 2px rgba(212,168,74,0.3);
+        }
+
+        #lexicon-entries {
+            font-size: 0.85rem;
+            overflow: auto;
+            max-height: calc(100% - 180px);
+        }
+
+        .lex-entry {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.4rem;
+            padding: 0.4rem 0.6rem;
+            border-radius: 10px;
+            margin-bottom: 0.4rem;
+            background: #fff;
+            border: 1px solid #f0e0b5;
+            cursor: grab;
+        }
+
+        .lex-entry.dragging {
+            opacity: 0.5;
+        }
+
+        .lex-entry-main {
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+            flex: 1;
+        }
+
+        .lex-word-line {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .lex-word-line input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+        }
+
+        .lex-word {
+            font-weight: 600;
+        }
+
+        .lex-meta {
+            font-size: 0.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.3rem;
+        }
+
+        .lex-meta span {
+            border-radius: 999px;
+            padding: 0.12rem 0.45rem;
+            background: #fff7dd;
+        }
+
+        .lex-count {
+            cursor: pointer;
+            background: #f0e9ff;
+        }
+
+        .lex-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.12rem;
+        }
+
+        .lex-actions button {
+            border: none;
+            border-radius: 999px;
+            width: 24px;
+            height: 24px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            background: #fff5e1;
+            color: #8a6d2f;
+            padding: 0;
+        }
+
+        .overlay-close-btn {
+            border: none;
+            border-radius: 999px;
+            padding: 0.3rem 0.7rem;
+            font-size: 0.8rem;
+            cursor: pointer;
+            background: #eee;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1><span class="emoji">🧩</span> Mein Puzzle-Planer</h1>
+    <div class="date" id="current-date"></div>
+</header>
+
+<main>
+    <!-- Linke Seite: To-dos + Termine -->
+    <section style="display:flex;flex-direction:column;gap:1rem;">
+
+        <section class="card">
+            <h2>
+                Aufgaben
+                <span class="pill">Kleine Schritte, großes Bild ✨</span>
+            </h2>
+
+            <form id="task-form">
+                <input id="task-text" type="text" placeholder="Neue Aufgabe – ein kleiner Schritt für dich ✨" required>
+                <input id="task-time" type="time">
+                <input id="task-date" type="date">
+                <select id="task-section">
+                    <option value="daily">täglich</option>
+                    <option value="weekly">wöchentlich</option>
+                    <option value="monthly">monatlich</option>
+                </select>
+
+                <!-- Priorität als Farbpunkte -->
+                <div class="priority-colors">
+                    <button type="button" class="priority-dot low" data-priority="low" title="ruhig"></button>
+                    <button type="button" class="priority-dot medium active" data-priority="medium" title="mittel"></button>
+                    <button type="button" class="priority-dot high" data-priority="high" title="wichtig"></button>
+                </div>
+                <input type="hidden" id="task-priority" value="medium">
+
+                <!-- Hinzufügen-Button als Stern -->
+                <button type="submit" id="add-task-button" aria-label="Aufgabe hinzufügen">⭐</button>
+            </form>
+
+            <div class="todo-columns">
+                <div class="todo-column" data-section="daily">
+                    <div class="todo-column-header">
+                        <span class="label">Täglich 🌅</span>
+                        <span class="count" id="count-daily">0 Aufgaben</span>
+                    </div>
+                    <ul class="todo-list" data-section="daily"></ul>
+                </div>
+
+                <div class="todo-column" data-section="weekly">
+                    <div class="todo-column-header">
+                        <span class="label">Wöchentlich 📆</span>
+                        <span class="count" id="count-weekly">0 Aufgaben</span>
+                    </div>
+                    <ul class="todo-list" data-section="weekly"></ul>
+                </div>
+
+                <div class="todo-column" data-section="monthly">
+                    <div class="todo-column-header">
+                        <span class="label">Monatlich 🌙</span>
+                        <span class="count" id="count-monthly">0 Aufgaben</span>
+                    </div>
+                    <ul class="todo-list" data-section="monthly"></ul>
+                </div>
+            </div>
+
+            <!-- Mülleimer für Aufgaben -->
+            <div class="trash-zone" id="trash">
+                <span>🗑️ Mülleimer – zieh fertige Aufgaben hierher</span>
+                <span style="font-size:0.8rem;">(klicken zum Anzeigen)</span>
+            </div>
+            <div class="trash-list" id="trash-list" style="display:none;"></div>
+        </section>
+
+        <!-- Termine -->
+        <section class="card" id="appointments-card">
+            <h2>
+                Termine
+                <span class="pill">Events, Schule, Arzt, Treffen 🗓️</span>
+            </h2>
+            <form id="appointment-form">
+                <input id="appt-title" type="text" placeholder="Neuer Termin (z.B. Arzt, Sport, Unterricht)" required>
+                <input id="appt-date" type="date" required>
+                <input id="appt-time" type="time" required>
+                <div class="appt-colors">
+                    <button type="button" class="appt-dot c1 active" data-color="c1" title="Farbe 1"></button>
+                    <button type="button" class="appt-dot c2" data-color="c2" title="Farbe 2"></button>
+                    <button type="button" class="appt-dot c3" data-color="c3" title="Farbe 3"></button>
+                </div>
+                <button type="submit" aria-label="Termin hinzufügen">➕</button>
+            </form>
+
+            <ul class="appointment-list" id="appointment-list"></ul>
+
+            <div class="trash-zone" id="appt-trash">
+                <span>🗑️ Termin-Mülleimer – zieh Termine hierher</span>
+                <span style="font-size:0.8rem;">(klicken zum Anzeigen)</span>
+            </div>
+            <div class="trash-list" id="appt-trash-list" style="display:none;"></div>
+        </section>
+    </section>
+
+    <!-- Rechte Seite: Puzzle + Notizen -->
+    <section class="side-panel">
+        <section class="card" id="puzzle-card">
+            <h2>
+                Tages-Puzzle
+                <span class="pill">Dein eigenes Foto als Belohnung 📸</span>
+            </h2>
+            <div class="puzzle-badge" id="puzzle-badge">
+                0/0 tägliche Aufgaben erledigt
+            </div>
+
+            <div id="puzzle-controls">
+                <button id="puzzle-upload-btn" type="button">📷 Foto wählen</button>
+                <input id="puzzle-image-input" type="file" accept="image/*" style="display:none">
+            </div>
+
+            <div id="puzzle">
+                <!-- 9 Teile des Puzzles -->
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+                <div class="puzzle-piece"></div>
+            </div>
+            <div class="puzzle-info" id="puzzle-info">
+                Wähle ein Foto und hake deine täglichen Aufgaben ab – jedes erledigte To-do deckt ein Puzzleteil deines Bildes auf. 🌇
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Notizen 💤</h2>
+            <div class="notes-wrapper">
+                <textarea id="notes" placeholder="Gedanken, Ideen, Motivation, kleine Erfolge ..."></textarea>
+            </div>
+        </section>
+    </section>
+</main>
+
+<footer>
+    Dein Fortschritt bleibt im Browser gespeichert (localStorage). Du kannst die Seite einfach neu öffnen.
+</footer>
+
+<!-- Blumen-History-Box -->
+<div id="flower-box" title="Erledigte Puzzle-Tage ansehen">🌸</div>
+<div id="flower-history">
+    <div id="flower-history-header">
+        <h3>Deine bisherigen Puzzle-Tage 🌸</h3>
+        <button class="overlay-close-btn" id="flower-close">Schließen</button>
+    </div>
+    <div id="flower-history-content"></div>
+</div>
+
+<!-- Lexikon-Button & Overlay -->
+<div id="lexicon-button" title="Mein Lexikon öffnen">📚</div>
+<div id="lexicon-overlay">
+    <div id="lexicon-header">
+        <h3>Lexikon – neue Wörter & Begriffe 📖</h3>
+        <button class="overlay-close-btn" id="lexicon-close">Schließen</button>
+    </div>
+
+    <form id="lexicon-form">
+        <input id="lex-word-input" type="text" placeholder="Neues Wort / Ausdruck" required>
+        <div class="lexicon-colors" id="lex-colors-container">
+            <!-- Farben werden per JS erzeugt -->
+        </div>
+        <button type="submit" aria-label="Lexikon-Eintrag hinzufügen">➕</button>
+    </form>
+
+    <div id="lexicon-search-wrapper">
+        <input id="lex-search" type="text" placeholder="Lexikon durchsuchen (z.B. Himmel) ...">
+    </div>
+
+    <div id="lexicon-entries"></div>
+</div>
+
+<script>
+/* dein kompletter JS-Teil bleibt unverändert */
+(function () {
+    const STORAGE_KEY_TASKS = "puzzleTodoTasks_v3";
+    const STORAGE_KEY_NOTES = "puzzleTodoNotes_v1";
+    const STORAGE_KEY_TRASH = "puzzleTodoTrash_v1";
+    const STORAGE_KEY_APPTS = "puzzleAppointments_v1";
+    const STORAGE_KEY_APPT_TRASH = "puzzleAppointmentsTrash_v1";
+    const STORAGE_KEY_PUZZLE_INDEX = "puzzleImageIndexByDate_v1";
+    const STORAGE_KEY_PUZZLE_ORDER = "puzzlePieceOrderByDate_v1";
+    const STORAGE_KEY_DAY_SNAPSHOT_PREFIX = "puzzleDaySnapshot_";
+    const STORAGE_KEY_DAY_HISTORY = "puzzleDayHistory_v1";
+    const STORAGE_KEY_LAST_SEEN_DATE = "puzzleLastSeenDate_v1";
+    const STORAGE_KEY_LEXICON = "puzzleLexicon_v1";
+    const STORAGE_KEY_PUZZLE_IMAGE_DATA = "puzzleImageData_v1";
+
+    let tasks = [];
+    let trashTasks = [];
+    let appointments = [];
+    let apptTrash = [];
+    let lexiconEntries = [];
+
+    const form = document.getElementById("task-form");
+    const inputText = document.getElementById("task-text");
+    const inputTime = document.getElementById("task-time");
+    const inputDate = document.getElementById("task-date");
+    const inputSection = document.getElementById("task-section");
+    const inputPriority = document.getElementById("task-priority");
+    const priorityDots = document.querySelectorAll(".priority-dot");
+
+    const listDaily = document.querySelector('.todo-list[data-section="daily"]');
+    const listWeekly = document.querySelector('.todo-list[data-section="weekly"]');
+    const listMonthly = document.querySelector('.todo-list[data-section="monthly"]');
+
+    const columns = document.querySelectorAll(".todo-column");
+    const trashZone = document.getElementById("trash");
+    const trashList = document.getElementById("trash-list");
+
+    const countDaily = document.getElementById("count-daily");
+    const countWeekly = document.getElementById("count-weekly");
+    const countMonthly = document.getElementById("count-monthly");
+
+    const puzzlePieces = document.querySelectorAll(".puzzle-piece");
+    const puzzleBadge = document.getElementById("puzzle-badge");
+    const puzzleInfo = document.getElementById("puzzle-info");
+    const puzzleImageInput = document.getElementById("puzzle-image-input");
+    const puzzleUploadBtn = document.getElementById("puzzle-upload-btn");
+
+    const notes = document.getElementById("notes");
+    const dateEl = document.getElementById("current-date");
+
+    const flowerBox = document.getElementById("flower-box");
+    const flowerHistory = document.getElementById("flower-history");
+    const flowerClose = document.getElementById("flower-close");
+    const flowerContent = document.getElementById("flower-history-content");
+
+    // Termine
+    const apptForm = document.getElementById("appointment-form");
+    const apptTitle = document.getElementById("appt-title");
+    const apptDate = document.getElementById("appt-date");
+    const apptTime = document.getElementById("appt-time");
+    const apptDots = document.querySelectorAll(".appt-dot");
+    const apptList = document.getElementById("appointment-list");
+    const apptTrashZone = document.getElementById("appt-trash");
+    const apptTrashList = document.getElementById("appt-trash-list");
+
+    // Lexikon
+    const lexButton = document.getElementById("lexicon-button");
+    const lexOverlay = document.getElementById("lexicon-overlay");
+    const lexClose = document.getElementById("lexicon-close");
+    const lexForm = document.getElementById("lexicon-form");
+    const lexWordInput = document.getElementById("lex-word-input");
+    const lexColorsContainer = document.getElementById("lex-colors-container");
+    const lexEntriesContainer = document.getElementById("lexicon-entries");
+    const lexSearchInput = document.getElementById("lex-search");
+
+    let draggedTaskId = null;
+    let draggedApptId = null;
+    let draggedLexId = null;
+
+    // ----------------- Helpers -----------------
+
+    function getTodayKey() {
+        const now = new Date();
+        return now.toISOString().slice(0,10); // YYYY-MM-DD
+    }
+
+    function updateDate() {
+        const now = new Date();
+        const formatter = new Intl.DateTimeFormat("de-DE", {
+            weekday: "long",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric"
+        });
+        dateEl.textContent = formatter.format(now);
+    }
+
+    function loadJson(key, fallback) {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        try {
+            return JSON.parse(raw);
+        } catch {
+            return fallback;
+        }
+    }
+
+    function saveTasks() {
+        localStorage.setItem(STORAGE_KEY_TASKS, JSON.stringify(tasks));
+        updateTodaySnapshot();
+    }
+
+    function saveTrashTasks() {
+        localStorage.setItem(STORAGE_KEY_TRASH, JSON.stringify(trashTasks));
+    }
+
+    function saveNotes() {
+        localStorage.setItem(STORAGE_KEY_NOTES, notes.value);
+    }
+
+    function saveAppointments() {
+        localStorage.setItem(STORAGE_KEY_APPTS, JSON.stringify(appointments));
+    }
+
+    function saveApptTrash() {
+        localStorage.setItem(STORAGE_KEY_APPT_TRASH, JSON.stringify(apptTrash));
+    }
+
+    function saveLexicon() {
+        localStorage.setItem(STORAGE_KEY_LEXICON, JSON.stringify(lexiconEntries));
+    }
+
+    // Zufällige Puzzle-Bilder (Fallback-Muster, falls kein Foto gewählt)
+    const PUZZLE_IMAGES = [
+        "linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%)",
+        "linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)",
+        "linear-gradient(135deg, #f6d365 0%, #fda085 100%)",
+        "linear-gradient(135deg, #96e6a1 0%, #d4fc79 100%)",
+        "linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%)",
+        "linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%)",
+        "linear-gradient(135deg, #cfd9df 0%, #e2ebf0 100%)",
+        "linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)",
+        "linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)",
+        "linear-gradient(135deg, #ff9966 0%, #ff5e62 100%)"
+    ];
+
+    function getTodayPuzzleImageIndex() {
+        const today = getTodayKey();
+        const indexMap = loadJson(STORAGE_KEY_PUZZLE_INDEX, {});
+        if (indexMap[today] !== undefined) {
+            return indexMap[today];
+        }
+        const idx = Math.floor(Math.random() * PUZZLE_IMAGES.length);
+        indexMap[today] = idx;
+        localStorage.setItem(STORAGE_KEY_PUZZLE_INDEX, JSON.stringify(indexMap));
+        return idx;
+    }
+
+    function getTodayPieceOrder() {
+        const today = getTodayKey();
+        const orderMap = loadJson(STORAGE_KEY_PUZZLE_ORDER, {});
+        if (orderMap[today]) return orderMap[today];
+
+        const arr = Array.from({length: puzzlePieces.length}, (_, i) => i);
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        orderMap[today] = arr;
+        localStorage.setItem(STORAGE_KEY_PUZZLE_ORDER, JSON.stringify(orderMap));
+        return arr;
+    }
+
+    function getCurrentPuzzleBackground() {
+        const imgData = localStorage.getItem(STORAGE_KEY_PUZZLE_IMAGE_DATA);
+        if (imgData) {
+            return `url(${imgData})`;
+        }
+        const idx = getTodayPuzzleImageIndex();
+        return PUZZLE_IMAGES[idx];
+    }
+
+    function applyPuzzleBackground() {
+        const bg = getCurrentPuzzleBackground();
+        puzzlePieces.forEach(piece => {
+            piece.style.backgroundImage = bg;
+        });
+    }
+
+    // Tageswechsel / History
+    function checkDayChange() {
+        const today = getTodayKey();
+        const lastSeen = localStorage.getItem(STORAGE_KEY_LAST_SEEN_DATE);
+        if (lastSeen && lastSeen !== today) {
+            // Snapshot von gestern in History schieben (falls vorhanden)
+            const snapshotRaw = localStorage.getItem(STORAGE_KEY_DAY_SNAPSHOT_PREFIX + lastSeen);
+            if (snapshotRaw) {
+                const history = loadJson(STORAGE_KEY_DAY_HISTORY, []);
+                history.push(JSON.parse(snapshotRaw));
+                localStorage.setItem(STORAGE_KEY_DAY_HISTORY, JSON.stringify(history));
+            }
+        }
+        localStorage.setItem(STORAGE_KEY_LAST_SEEN_DATE, today);
+    }
+
+    function updateTodaySnapshot() {
+        const today = getTodayKey();
+        const dailyTasks = tasks.filter(t => t.section === "daily" && !t.parentId);
+        const completedDaily = dailyTasks.filter(t => t.done);
+        const totalDaily = dailyTasks.length;
+        const pieceOrder = getTodayPieceOrder();
+        const imageIndex = getTodayPuzzleImageIndex();
+        const imageData = localStorage.getItem(STORAGE_KEY_PUZZLE_IMAGE_DATA) || null;
+
+        const snapshot = {
+            date: today,
+            imageIndex,
+            pieceOrder,
+            totalDaily,
+            completed: completedDaily.map(t => ({
+                id: t.id,
+                text: t.text,
+                count: t.count || 1
+            })),
+            imageData
+        };
+        localStorage.setItem(STORAGE_KEY_DAY_SNAPSHOT_PREFIX + today, JSON.stringify(snapshot));
+    }
+
+    function openFlowerHistory() {
+        flowerContent.innerHTML = "";
+        const history = loadJson(STORAGE_KEY_DAY_HISTORY, []);
+        const todaySnapRaw = localStorage.getItem(STORAGE_KEY_DAY_SNAPSHOT_PREFIX + getTodayKey());
+        if (todaySnapRaw) {
+            const snap = JSON.parse(todaySnapRaw);
+            history.push(snap);
+        }
+        if (history.length === 0) {
+            flowerContent.textContent = "Noch keine abgeschlossenen Tage gespeichert. 🌱";
+        } else {
+            history.forEach(snap => {
+                const dayDiv = document.createElement("div");
+                dayDiv.className = "history-day";
+
+                const head = document.createElement("div");
+                head.className = "history-day-header";
+                head.innerHTML = `<strong>${snap.date}</strong><span>${snap.completed.length}/${snap.totalDaily} erledigt</span>`;
+                dayDiv.appendChild(head);
+
+                const puzzleMini = document.createElement("div");
+                puzzleMini.className = "history-puzzle";
+
+                const bg = snap.imageData
+                    ? `url(${snap.imageData})`
+                    : (PUZZLE_IMAGES[snap.imageIndex] || PUZZLE_IMAGES[0]);
+
+                for (let i = 0; i < 9; i++) {
+                    const piece = document.createElement("div");
+                    piece.className = "history-piece";
+                    piece.style.backgroundImage = bg;
+
+                    if (i === 0) piece.style.backgroundPosition = "0% 0%";
+                    if (i === 1) piece.style.backgroundPosition = "50% 0%";
+                    if (i === 2) piece.style.backgroundPosition = "100% 0%";
+                    if (i === 3) piece.style.backgroundPosition = "0% 50%";
+                    if (i === 4) piece.style.backgroundPosition = "50% 50%";
+                    if (i === 5) piece.style.backgroundPosition = "100% 50%";
+                    if (i === 6) piece.style.backgroundPosition = "0% 100%";
+                    if (i === 7) piece.style.backgroundPosition = "50% 100%";
+                    if (i === 8) piece.style.backgroundPosition = "100% 100%";
+
+                    const indexInOrder = (snap.pieceOrder || []).indexOf(i);
+const totalPieces = 9;
+
+let visibleCount = 0;
+if (snap.totalDaily > 0) {
+    if (snap.completed.length === snap.totalDaily) {
+        visibleCount = totalPieces;
+    } else {
+        visibleCount = Math.floor((snap.completed.length / snap.totalDaily) * totalPieces);
+        if (snap.completed.length > 0 && visibleCount === 0) {
+            visibleCount = 1;
+        }
+        if (visibleCount > totalPieces) visibleCount = totalPieces;
+    }
+}
+
+if (indexInOrder !== -1 && indexInOrder < visibleCount) {
+    piece.style.opacity = 1;
+} else {
+    piece.style.opacity = 0.1;
+}
+
+                    puzzleMini.appendChild(piece);
+                }
+
+                dayDiv.appendChild(puzzleMini);
+
+                const tasksDiv = document.createElement("div");
+                tasksDiv.className = "history-tasks";
+                const ul = document.createElement("ul");
+                snap.completed.forEach((t, idx) => {
+                    const li = document.createElement("li");
+                    const countSpan = document.createElement("span");
+                    countSpan.className = "history-count";
+                    countSpan.textContent = "x" + (t.count || 1);
+                    countSpan.title = "Zahl bearbeiten (wie oft gemacht)";
+
+                    countSpan.addEventListener("click", () => {
+                        const newVal = prompt("Wie oft hast du das gemacht?", t.count || 1);
+                        if (!newVal) return;
+                        const num = parseInt(newVal, 10);
+                        if (isNaN(num) || num <= 0) return;
+                        t.count = num;
+                        countSpan.textContent = "x" + num;
+
+                        const allHistory = loadJson(STORAGE_KEY_DAY_HISTORY, []);
+                        const idxHist = allHistory.findIndex(h => h.date === snap.date);
+                        if (idxHist !== -1) {
+                            allHistory[idxHist] = snap;
+                            localStorage.setItem(STORAGE_KEY_DAY_HISTORY, JSON.stringify(allHistory));
+                        } else if (snap.date === getTodayKey()) {
+                            localStorage.setItem(STORAGE_KEY_DAY_SNAPSHOT_PREFIX + snap.date, JSON.stringify(snap));
+                        }
+                    });
+
+                    li.textContent = t.text;
+                    li.appendChild(countSpan);
+                    ul.appendChild(li);
+                });
+                tasksDiv.appendChild(ul);
+                dayDiv.appendChild(tasksDiv);
+
+                flowerContent.appendChild(dayDiv);
+            });
+        }
+        flowerHistory.style.display = "flex";
+    }
+
+    // -------- Daten laden --------
+    function loadData() {
+        tasks = loadJson(STORAGE_KEY_TASKS, []);
+        trashTasks = loadJson(STORAGE_KEY_TRASH, []);
+        appointments = loadJson(STORAGE_KEY_APPTS, []);
+        apptTrash = loadJson(STORAGE_KEY_APPT_TRASH, []);
+        lexiconEntries = loadJson(STORAGE_KEY_LEXICON, []);
+
+        const savedNotes = localStorage.getItem(STORAGE_KEY_NOTES);
+        if (savedNotes) notes.value = savedNotes;
+    }
+
+    // -------- To-dos --------
+    function createTask(text, time, date, section, priority, parentId = null) {
+        const maxOrder = tasks.reduce((max, t) => Math.max(max, t.order || 0), 0);
+        return {
+            id: Date.now().toString() + Math.random().toString(16).slice(2),
+            text: text.trim(),
+            time: time || "",
+            date: date || "",
+            section,
+            priority,
+            done: false,
+            order: maxOrder + 1,
+            parentId: parentId,
+            collapsed: false,
+            count: 1
+        };
+    }
+
+    function handleAddTask(e) {
+        e.preventDefault();
+        const text = inputText.value.trim();
+        if (!text) return;
+
+        const time = inputTime.value;
+        const dateVal = inputDate.value;
+        const section = inputSection.value;
+        const priority = inputPriority.value || "medium";
+
+        const task = createTask(text, time, dateVal, section, priority);
+        tasks.push(task);
+        saveTasks();
+        renderAll();
+
+        form.reset();
+        inputSection.value = section;
+        inputPriority.value = "medium";
+        priorityDots.forEach(dot => dot.classList.remove("active"));
+        document.querySelector('.priority-dot.medium').classList.add("active");
+        inputText.focus();
+    }
+
+function moveTaskOneStep(id, direction) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+
+    // gleiche Spalte + gleicher Parent (Top-Level oder gleiche Unteraufgabe-Gruppe)
+    const siblings = tasks
+        .filter(t => t.section === task.section && t.parentId === task.parentId)
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    const index = siblings.findIndex(t => t.id === id);
+    if (index === -1) return;
+
+    const swapIndex = index + direction;
+    // wenn schon ganz oben/unten: nix tun
+    if (swapIndex < 0 || swapIndex >= siblings.length) return;
+
+    const other = siblings[swapIndex];
+
+    // order-Werte tauschen
+    const tempOrder = task.order;
+    task.order = other.order;
+    other.order = tempOrder;
+
+    saveTasks();
+    renderAll();
+}
+
+    function moveTaskSection(id, direction) {
+        const task = tasks.find(t => t.id === id);
+        if (!task || task.parentId) return; // nur Top-Level verschieben
+        let section = task.section || "daily";
+        if (direction === "up") {
+            if (section === "weekly") section = "daily";
+            else if (section === "monthly") section = "weekly";
+        } else if (direction === "down") {
+            if (section === "daily") section = "weekly";
+            else if (section === "weekly") section = "monthly";
+        }
+        task.section = section;
+        // nach unten ans Ende dieser Spalte
+        const maxOrder = tasks.reduce((max, t) => Math.max(max, t.order || 0), 0);
+        task.order = maxOrder + 1;
+        saveTasks();
+        renderAll();
+    }
+
+    function renderAll() {
+        [listDaily, listWeekly, listMonthly].forEach(list => list.innerHTML = "");
+
+        const sortedTasks = tasks.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+        let countD = 0, countW = 0, countM = 0;
+
+        function renderTask(task, listElement, isSubtask = false) {
+    const li = document.createElement("li");
+    li.classList.add(isSubtask ? "subtask-item" : "todo-item", "priority-" + (task.priority || "medium"));
+    if (task.done) li.classList.add("done");
+    li.dataset.id = task.id;
+
+    // Drag nur für Hauptaufgaben
+    if (!isSubtask) {
+        li.draggable = true;
+        li.addEventListener("dragstart", (ev) => {
+            draggedTaskId = task.id;
+            li.classList.add("dragging");
+        });
+        li.addEventListener("dragend", () => {
+            draggedTaskId = null;
+            li.classList.remove("dragging");
+            recalcOrderFromDom();
+        });
+    }
+
+    // === HAUPTBLOCK LINKS ============================================
+    const main = document.createElement("div");
+    main.className = "todo-main";
+
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "todo-checkbox";
+    checkbox.checked = !!task.done;
+
+    const textSpan = document.createElement("span");
+    textSpan.className = "todo-text";
+
+    // Toggle-Pfeil nur bei Hauptaufgaben mit Kindern
+    if (!isSubtask) {
+        const hasChildren = tasks.some(t => t.parentId === task.id);
+        if (hasChildren) {
+            const toggle = document.createElement("span");
+            toggle.className = "toggle-children";
+            toggle.textContent = task.collapsed ? "▶" : "▼";
+            toggle.title = "Unteraufgaben ein-/ausklappen";
+            toggle.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                task.collapsed = !task.collapsed;
+                saveTasks();
+                renderAll();
+            });
+            textSpan.appendChild(toggle);
+        }
+    }
+
+    const textNode = document.createElement("span");
+    textNode.textContent = task.text;
+    textSpan.appendChild(textNode);
+
+    label.appendChild(checkbox);
+    label.appendChild(textSpan);
+
+    const metaRow = document.createElement("div");
+    metaRow.style.display = "flex";
+    metaRow.style.flexWrap = "wrap";
+    metaRow.style.gap = "0.25rem";
+    metaRow.style.marginTop = "0.1rem";
+
+    if (task.time) {
+        const timeSpan = document.createElement("span");
+        timeSpan.className = "todo-time";
+        timeSpan.textContent = task.time;
+        metaRow.appendChild(timeSpan);
+    }
+
+    if (task.date && (task.section === "weekly" || task.section === "monthly")) {
+        const dateSpan = document.createElement("span");
+        dateSpan.className = "todo-date";
+        dateSpan.textContent = task.date;
+        metaRow.appendChild(dateSpan);
+    }
+
+    // Zähler
+    const countSpan = document.createElement("span");
+    countSpan.className = "todo-count";
+    countSpan.textContent = "x" + (task.count || 1);
+    countSpan.title = "Wie oft gemacht?";
+    metaRow.appendChild(countSpan);
+
+    // 🦅 / 🦦 – direkt neben dem Zähler
+    const btnMoveUpInline = document.createElement("button");
+    btnMoveUpInline.type = "button";
+    btnMoveUpInline.textContent = "🦅";
+    btnMoveUpInline.title = "Aufgabe eine Position nach oben";
+    btnMoveUpInline.classList.add("inline-move");
+
+    const btnMoveDownInline = document.createElement("button");
+    btnMoveDownInline.type = "button";
+    btnMoveDownInline.textContent = "🦦";
+    btnMoveDownInline.title = "Aufgabe eine Position nach unten";
+    btnMoveDownInline.classList.add("inline-move");
+
+    metaRow.appendChild(btnMoveUpInline);
+    metaRow.appendChild(btnMoveDownInline);
+
+    main.appendChild(label);
+    main.appendChild(metaRow);
+
+    // === ACTION BUTTONS RECHTS ======================================
+    const actions = document.createElement("div");
+    actions.className = "todo-actions";
+
+    // Buttons erzeugen
+    const btnEdit = document.createElement("button");
+    btnEdit.type = "button";
+    btnEdit.textContent = "✏️";
+    btnEdit.title = "Aufgabe bearbeiten";
+
+    const btnPriority = document.createElement("button");
+    btnPriority.type = "button";
+    btnPriority.textContent = "●";
+    btnPriority.title = "Farbe/Prio wechseln";
+    btnPriority.classList.add("priority-toggle");
+
+    const btnMoveUp = document.createElement("button");
+    btnMoveUp.type = "button";
+    btnMoveUp.textContent = "🤓";
+    btnMoveUp.title = "Aufgabe nach oben (z.B. wöchentlich → täglich)";
+
+    const btnMoveDown = document.createElement("button");
+    btnMoveDown.type = "button";
+    btnMoveDown.textContent = "🐵";
+    btnMoveDown.title = "Aufgabe nach unten (z.B. täglich → wöchentlich)";
+
+    const btnSub = document.createElement("button");
+    btnSub.type = "button";
+    btnSub.textContent = "+";
+    btnSub.title = "Unteraufgabe hinzufügen";
+    btnSub.classList.add("add-subtask");
+
+    const btnDelete = document.createElement("button");
+    btnDelete.type = "button";
+    btnDelete.textContent = "✕";
+    btnDelete.title = "Löschen (in den Mülleimer)";
+    btnDelete.classList.add("delete");
+
+    // Zeilen anlegen
+    const row1 = document.createElement("div");
+    row1.className = "todo-actions-row";
+    row1.appendChild(btnMoveUp);
+    row1.appendChild(btnEdit);
+
+    const row2 = document.createElement("div");
+    row2.className = "todo-actions-row";
+    row2.appendChild(btnMoveDown);
+    row2.appendChild(btnPriority);
+
+    const row3 = document.createElement("div");
+    row3.className = "todo-actions-row";
+    row3.appendChild(btnSub);
+
+    const row4 = document.createElement("div");
+    row4.className = "todo-actions-row";
+    row4.appendChild(btnDelete);
+
+    if (!isSubtask) {
+        actions.appendChild(row1);
+        actions.appendChild(row2);
+        actions.appendChild(row3);
+        actions.appendChild(row4);
+    } else {
+        // bei Unteraufgaben z.B. nur Edit+MoveUp und Löschen
+        actions.appendChild(row1);
+        actions.appendChild(row4);
+    }
+
+    // alles ins li
+    li.appendChild(main);
+    li.appendChild(actions);
+
+ // === Haupt-ToDo in die Liste setzen (VOR den Unteraufgaben!) =======
+listElement.appendChild(li);
+
+// === Unteraufgaben darunter einfügen ===============================
+if (!isSubtask) {
+    const children = sortedTasks.filter(t => t.parentId === task.id);
+    if (children.length > 0 && !task.collapsed) {
+        const subList = document.createElement("ul");
+        subList.className = "subtask-list";
+        children.forEach(child => renderTask(child, subList, true));
+
+        // jetzt korrekt: Unteraufgaben UNTER das ToDo setzen
+        listElement.appendChild(subList);
+    }
+}
+
+// === EVENTS =========================================================
+checkbox.addEventListener("change", () => toggleDone(task.id, checkbox.checked));
+btnDelete.addEventListener("click", () => softDeleteTask(task.id));
+btnEdit.addEventListener("click", () => editTask(task.id));
+btnPriority.addEventListener("click", () => cyclePriority(task.id));
+
+// 🦅 / 🦦 – Reihenfolge in der Spalte
+btnMoveUpInline.addEventListener("click", () => moveTaskOneStep(task.id, -1));
+btnMoveDownInline.addEventListener("click", () => moveTaskOneStep(task.id, 1));
+
+if (!isSubtask) {
+    btnSub.addEventListener("click", () => addSubtask(task.id));
+    btnMoveUp.addEventListener("click", () => moveTaskSection(task.id, "up"));
+    btnMoveDown.addEventListener("click", () => moveTaskSection(task.id, "down"));
+}
+
+countSpan.addEventListener("click", () => editTaskCount(task.id));
+}
+
+
+
+        // nur Top-Level-Aufgaben in den Spalten
+        for (const task of sortedTasks.filter(t => !t.parentId)) {
+            let list = null;
+            switch (task.section) {
+                case "daily":
+                    list = listDaily;
+                    countD++;
+                    break;
+                case "weekly":
+                    list = listWeekly;
+                    countW++;
+                    break;
+                case "monthly":
+                    list = listMonthly;
+                    countM++;
+                    break;
+            }
+            if (list) renderTask(task, list, false);
+        }
+
+        countDaily.textContent = countD + (countD === 1 ? " Aufgabe" : " Aufgaben");
+        countWeekly.textContent = countW + (countW === 1 ? " Aufgabe" : " Aufgaben");
+        countMonthly.textContent = countM + (countM === 1 ? " Aufgabe" : " Aufgaben");
+
+        updatePuzzle();
+        renderTrashList();
+        renderAppointments();
+        renderApptTrashList();
+        renderLexicon();
+    }
+
+    function recalcOrderFromDom() {
+        const allCols = [listDaily, listWeekly, listMonthly];
+        let order = 1;
+        allCols.forEach(colList => {
+            const items = colList.querySelectorAll(".todo-item");
+            const section = colList.getAttribute("data-section");
+            items.forEach(li => {
+                const id = li.dataset.id;
+                const task = tasks.find(t => t.id === id);
+                if (task) {
+                    task.order = order++;
+                    task.section = section;
+                }
+            });
+        });
+        saveTasks();
+    }
+
+    function toggleDone(id, done) {
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+        task.done = done;
+        tasks.forEach(t => {
+            if (t.parentId === id) t.done = done;
+        });
+        saveTasks();
+        renderAll();
+    }
+
+    function softDeleteTask(id) {
+        const toDeleteIds = new Set([id]);
+        tasks.forEach(t => {
+            if (t.parentId === id) {
+                toDeleteIds.add(t.id);
+            }
+        });
+        const removed = tasks.filter(t => toDeleteIds.has(t.id) && !t.parentId);
+        if (removed.length > 0) {
+            trashTasks.push(...removed);
+            saveTrashTasks();
+        }
+        tasks = tasks.filter(t => !toDeleteIds.has(t.id));
+        saveTasks();
+        renderAll();
+    }
+
+    function renderTrashList() {
+        if (trashTasks.length === 0) {
+            trashList.innerHTML = "<em>Noch keine Aufgaben im Mülleimer.</em>";
+            return;
+        }
+        const ul = document.createElement("ul");
+        trashTasks.forEach(t => {
+            const li = document.createElement("li");
+            li.textContent = t.text;
+            ul.appendChild(li);
+        });
+        trashList.innerHTML = "";
+        trashList.appendChild(ul);
+    }
+
+    function mapSectionToLabel(section) {
+        switch (section) {
+            case "daily": return "täglich";
+            case "weekly": return "wöchentlich";
+            case "monthly": return "monatlich";
+            default: return "täglich";
+        }
+    }
+
+    function parseSectionInput(value, fallback) {
+        if (!value) return fallback;
+        const v = value.trim().toLowerCase();
+        if (v.startsWith("t")) return "daily";
+        if (v.startsWith("w") || v.includes("woch")) return "weekly";
+        if (v.startsWith("m") || v.includes("mon")) return "monthly";
+        if (["daily","weekly","monthly"].includes(v)) return v;
+        return fallback;
+    }
+
+    function editTask(id) {
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+
+        const newText = prompt("Aufgabe bearbeiten:", task.text);
+        if (newText === null) return;
+        const trimmed = newText.trim();
+        if (!trimmed) return;
+        task.text = trimmed;
+
+        const newTime = prompt("Uhrzeit bearbeiten (HH:MM, leer lassen für keine):", task.time || "");
+        if (newTime === null) {
+            saveTasks();
+            renderAll();
+            return;
+        }
+        task.time = newTime.trim();
+
+        if (task.section === "weekly" || task.section === "monthly") {
+            const newDate = prompt("Datum bearbeiten (YYYY-MM-DD, leer lassen für keines):", task.date || "");
+            if (newDate === null) {
+                saveTasks();
+                renderAll();
+                return;
+            }
+            task.date = newDate.trim();
+        }
+
+        const newSectionInput = prompt(
+            "Kategorie (täglich / wöchentlich / monatlich):",
+            mapSectionToLabel(task.section)
+        );
+        if (newSectionInput !== null) {
+            const newSection = parseSectionInput(newSectionInput, task.section);
+            task.section = newSection;
+        }
+
+        saveTasks();
+        renderAll();
+    }
+
+    function editTaskCount(id) {
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+        const newVal = prompt("Wie oft hast du das gemacht (Zahl)?", task.count || 1);
+        if (!newVal) return;
+        const num = parseInt(newVal, 10);
+        if (isNaN(num) || num <= 0) return;
+        task.count = num;
+        saveTasks();
+        renderAll();
+    }
+
+    function cyclePriority(id) {
+        const task = tasks.find(t => t.id === id);
+        if (!task) return;
+        const order = ["low", "medium", "high"];
+        const currentIndex = order.indexOf(task.priority || "medium");
+        const next = order[(currentIndex + 1) % order.length];
+        task.priority = next;
+        saveTasks();
+        renderAll();
+    }
+
+    function addSubtask(parentId) {
+        const parent = tasks.find(t => t.id === parentId);
+        if (!parent) return;
+        const text = prompt("Unteraufgabe für \"" + parent.text + "\" eingeben:");
+        if (!text || !text.trim()) return;
+        const sub = createTask(text, "", "", parent.section, parent.priority, parentId);
+        tasks.push(sub);
+        parent.collapsed = false;
+        saveTasks();
+        renderAll();
+    }
+
+    function updatePuzzle() {
+    const dailyTasks = tasks.filter(t => t.section === "daily" && !t.parentId);
+    const completedDaily = dailyTasks.filter(t => t.done);
+    const totalDaily = dailyTasks.length;
+    const totalPieces = puzzlePieces.length || 9;
+
+    const order = getTodayPieceOrder();
+    let visibleCount = 0;
+
+    if (totalDaily > 0) {
+        if (completedDaily.length === totalDaily) {
+            // alle täglichen Todos erledigt -> GANZES Bild sichtbar
+            visibleCount = totalPieces;
+        } else {
+            // Anteil der erledigten Todos in Puzzleteile umrechnen
+            visibleCount = Math.floor((completedDaily.length / totalDaily) * totalPieces);
+
+            // Wenn schon etwas erledigt, soll wenigstens 1 Teil sichtbar sein
+            if (completedDaily.length > 0 && visibleCount === 0) {
+                visibleCount = 1;
+            }
+
+            if (visibleCount > totalPieces) visibleCount = totalPieces;
+        }
+    }
+
+    // Sichtbarkeit der Teile setzen
+    puzzlePieces.forEach(piece => {
+        piece.classList.remove("visible");
+    });
+
+    for (let i = 0; i < visibleCount; i++) {
+        const pieceIndex = order[i];
+        const piece = puzzlePieces[pieceIndex];
+        if (piece) piece.classList.add("visible");
+    }
+
+    if (totalDaily === 0) {
+        puzzleBadge.textContent = "0/0 tägliche Aufgaben erledigt";
+        puzzleInfo.textContent = "Füge tägliche Aufgaben hinzu und hake sie ab – jede erledigte Aufgabe deckt ein Puzzleteil deines Fotos auf. ✨";
+    } else {
+        const percent = Math.round((completedDaily.length / totalDaily) * 100);
+        puzzleBadge.textContent = `${completedDaily.length}/${totalDaily} tägliche Aufgaben erledigt (${percent}%)`;
+
+        if (completedDaily.length === totalDaily) {
+            puzzleInfo.textContent = "Wow! Alle täglichen Aufgaben erledigt. Dein Puzzle-Bild ist komplett. 🌅🎉";
+        } else if (completedDaily.length === 0) {
+            puzzleInfo.textContent = "Noch ist alles leer – fang mit einer kleinen Aufgabe an, um das erste Teil freizuschalten. ✨";
+        } else {
+            puzzleInfo.textContent = "Weiter so! Mit jeder Aufgabe erscheint ein neues Puzzleteil. 💪";
+        }
+    }
+
+    updateTodaySnapshot();
+}
+    // Drag & Drop für Spalten (Aufgaben)
+    function getDragAfterElement(container, y) {
+        const draggableElements = [...container.querySelectorAll(".todo-item:not(.dragging)")];
+        return draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = y - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return { offset: offset, element: child };
+            } else {
+                return closest;
+            }
+        }, { offset: Number.NEGATIVE_INFINITY, element: null }).element;
+    }
+
+    columns.forEach(col => {
+        col.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            col.classList.add("drag-over");
+            const afterElement = getDragAfterElement(col.querySelector(".todo-list"), e.clientY);
+            const draggable = document.querySelector(".todo-item.dragging");
+            if (!draggable) return;
+            const list = col.querySelector(".todo-list");
+            if (afterElement == null) {
+                list.appendChild(draggable);
+            } else {
+                list.insertBefore(draggable, afterElement);
+            }
+        });
+
+        col.addEventListener("dragleave", () => {
+            col.classList.remove("drag-over");
+        });
+
+        col.addEventListener("drop", (e) => {
+            e.preventDefault();
+            col.classList.remove("drag-over");
+            if (!draggedTaskId) return;
+            recalcOrderFromDom();
+        });
+    });
+
+    // Drag & Drop für Mülleimer (Aufgaben)
+    trashZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        trashZone.classList.add("drag-over");
+    });
+    trashZone.addEventListener("dragleave", () => {
+        trashZone.classList.remove("drag-over");
+    });
+    trashZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        trashZone.classList.remove("drag-over");
+        if (!draggedTaskId) return;
+        softDeleteTask(draggedTaskId);
+        draggedTaskId = null;
+    });
+
+    trashZone.addEventListener("click", () => {
+        trashList.style.display = trashList.style.display === "none" ? "block" : "none";
+    });
+
+    // Prioritäts-Farbpunkte
+    priorityDots.forEach(dot => {
+        dot.addEventListener("click", () => {
+            priorityDots.forEach(d => d.classList.remove("active"));
+            dot.classList.add("active");
+            inputPriority.value = dot.getAttribute("data-priority");
+        });
+    });
+
+    // ---------------- Termine ----------------
+    function createAppointment(title, date, time, color, parentId = null) {
+        const maxOrder = appointments.reduce((max, a) => Math.max(max, a.order || 0), 0);
+        return {
+            id: Date.now().toString() + Math.random().toString(16).slice(2),
+            title: title.trim(),
+            date,
+            time,
+            color, // c1/c2/c3
+            order: maxOrder + 1,
+            done: false,
+            parentId,
+            collapsed: false,
+            count: 1
+        };
+    }
+
+    function handleAddAppointment(e) {
+        e.preventDefault();
+        const title = apptTitle.value.trim();
+        if (!title || !apptDate.value || !apptTime.value) return;
+        const activeDot = document.querySelector(".appt-dot.active") || apptDots[0];
+        const color = activeDot.getAttribute("data-color");
+        const appt = createAppointment(title, apptDate.value, apptTime.value, color);
+        appointments.push(appt);
+        saveAppointments();
+        renderAppointments();
+        apptForm.reset();
+        apptDots.forEach(d => d.classList.remove("active"));
+        apptDots[0].classList.add("active");
+    }
+
+    function getApptColorCSS(colorKey) {
+        const styles = getComputedStyle(document.documentElement);
+        if (colorKey === "c1") return styles.getPropertyValue("--appt-color-1") || "#a29bfe";
+        if (colorKey === "c2") return styles.getPropertyValue("--appt-color-2") || "#fd79a8";
+        if (colorKey === "c3") return styles.getPropertyValue("--appt-color-3") || "#00cec9";
+        return "#a29bfe";
+    }
+
+    function toggleApptDone(id, done) {
+        const appt = appointments.find(a => a.id === id);
+        if (!appt) return;
+        appt.done = done;
+        appointments.forEach(a => {
+            if (a.parentId === id) a.done = done;
+        });
+        saveAppointments();
+        renderAppointments();
+    }
+
+    function editAppointmentCount(id) {
+        const appt = appointments.find(a => a.id === id);
+        if (!appt) return;
+        const newVal = prompt("Wie oft hast du diesen Termin erledigt / wahrgenommen?", appt.count || 1);
+        if (!newVal) return;
+        const num = parseInt(newVal, 10);
+        if (isNaN(num) || num <= 0) return;
+        appt.count = num;
+        saveAppointments();
+        renderAppointments();
+    }
+
+    function cycleApptColor(id) {
+        const appt = appointments.find(a => a.id === id);
+        if (!appt) return;
+        const order = ["c1","c2","c3"];
+        const currentIndex = order.indexOf(appt.color || "c1");
+        const next = order[(currentIndex + 1) % order.length];
+        appt.color = next;
+        saveAppointments();
+        renderAppointments();
+    }
+
+    function addSubAppointment(parentId) {
+        const parent = appointments.find(a => a.id === parentId);
+        if (!parent) return;
+        const title = prompt("Unter-Termin für \"" + parent.title + "\" eingeben:");
+        if (!title || !title.trim()) return;
+        const sub = createAppointment(title.trim(), parent.date, parent.time, parent.color, parentId);
+        appointments.push(sub);
+        parent.collapsed = false;
+        saveAppointments();
+        renderAppointments();
+    }
+
+    function renderAppointments() {
+        apptList.innerHTML = "";
+        const sorted = appointments.slice().sort((a,b) => (a.order || 0) - (b.order || 0));
+
+        function renderAppt(appt, container, isSub = false) {
+            const li = document.createElement("li");
+            li.dataset.id = appt.id;
+
+            if (isSub) {
+                li.className = "subtask-item";
+            } else {
+                li.className = "appointment-item";
+                li.draggable = true;
+                li.addEventListener("dragstart", () => {
+                    draggedApptId = appt.id;
+                    li.classList.add("dragging");
+                });
+                li.addEventListener("dragend", () => {
+                    draggedApptId = null;
+                    li.classList.remove("dragging");
+                    recalcApptOrderFromDom();
+                });
+            }
+
+            if (appt.done) {
+                li.classList.add("done");
+            }
+
+            const main = document.createElement("div");
+            main.className = "appointment-main";
+
+            const labelRow = document.createElement("label");
+            labelRow.style.display = "flex";
+            labelRow.style.alignItems = "center";
+            labelRow.style.gap = "0.4rem";
+            labelRow.style.cursor = "pointer";
+
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = !!appt.done;
+            cb.addEventListener("change", () => toggleApptDone(appt.id, cb.checked));
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "appointment-title";
+            titleSpan.textContent = appt.title;
+            if (appt.done) titleSpan.style.textDecoration = "line-through";
+
+            cb.addEventListener("change", () => {
+                titleSpan.style.textDecoration = cb.checked ? "line-through" : "none";
+            });
+
+            labelRow.appendChild(cb);
+
+            if (!isSub) {
+                const hasChildren = sorted.some(a => a.parentId === appt.id);
+                if (hasChildren) {
+                    const toggle = document.createElement("span");
+                    toggle.className = "toggle-children";
+                    toggle.textContent = appt.collapsed ? "▶" : "▼";
+                    toggle.title = "Untertermine ein-/ausklappen";
+                    toggle.addEventListener("click", (ev) => {
+                        ev.stopPropagation();
+                        appt.collapsed = !appt.collapsed;
+                        saveAppointments();
+                        renderAppointments();
+                    });
+                    labelRow.appendChild(toggle);
+                }
+            }
+
+            labelRow.appendChild(titleSpan);
+
+            const meta = document.createElement("div");
+            meta.className = "appointment-meta";
+            const dateSpan = document.createElement("span");
+            dateSpan.textContent = appt.date;
+            const timeSpan = document.createElement("span");
+            timeSpan.textContent = appt.time;
+
+            const colorTag = document.createElement("span");
+            colorTag.className = "appointment-color-tag";
+            const bg = getApptColorCSS(appt.color || "c1");
+            colorTag.style.background = bg;
+            colorTag.textContent = "Farbe";
+
+            const countSpan = document.createElement("span");
+            countSpan.textContent = "x" + (appt.count || 1);
+            countSpan.style.background = "#f0e9ff";
+            countSpan.style.cursor = "pointer";
+            countSpan.title = "Wie oft wahrgenommen / wiederholt?";
+            countSpan.addEventListener("click", () => editAppointmentCount(appt.id));
+
+            meta.appendChild(dateSpan);
+            meta.appendChild(timeSpan);
+            meta.appendChild(colorTag);
+            meta.appendChild(countSpan);
+
+            main.appendChild(labelRow);
+            main.appendChild(meta);
+
+            const actions = document.createElement("div");
+            actions.className = "appointment-actions";
+
+            const btnColor = document.createElement("button");
+            btnColor.type = "button";
+            btnColor.textContent = "●";
+            btnColor.title = "Farbe wechseln";
+            btnColor.addEventListener("click", () => cycleApptColor(appt.id));
+
+            const btnEdit = document.createElement("button");
+            btnEdit.type = "button";
+            btnEdit.textContent = "✏️";
+            btnEdit.title = "Termin bearbeiten";
+
+            const btnSub = document.createElement("button");
+            btnSub.type = "button";
+            btnSub.textContent = "+";
+            btnSub.title = "Untertermin hinzufügen";
+
+            const btnDelete = document.createElement("button");
+            btnDelete.type = "button";
+            btnDelete.textContent = "✕";
+            btnDelete.classList.add("delete");
+            btnDelete.title = "In Mülleimer";
+
+            actions.appendChild(btnColor);
+            actions.appendChild(btnEdit);
+            if (!isSub) actions.appendChild(btnSub);
+            actions.appendChild(btnDelete);
+
+            li.appendChild(main);
+            li.appendChild(actions);
+            container.appendChild(li);
+
+            btnEdit.addEventListener("click", () => editAppointment(appt.id));
+            btnDelete.addEventListener("click", () => softDeleteAppointment(appt.id));
+            if (!isSub) {
+                btnSub.addEventListener("click", () => addSubAppointment(appt.id));
+            }
+
+            // Kinder
+            if (!isSub) {
+                const children = sorted.filter(a => a.parentId === appt.id);
+                if (children.length > 0 && !appt.collapsed) {
+                    const subList = document.createElement("ul");
+                    subList.className = "subtask-list";
+                    children.forEach(child => renderAppt(child, subList, true));
+                    container.appendChild(subList);
+                }
+            }
+        }
+
+        sorted.filter(a => !a.parentId).forEach(appt => {
+            renderAppt(appt, apptList, false);
+        });
+    }
+
+    function recalcApptOrderFromDom() {
+        const items = apptList.querySelectorAll(".appointment-item");
+        let order = 1;
+        items.forEach(li => {
+            const id = li.dataset.id;
+            const appt = appointments.find(a => a.id === id);
+            if (appt) appt.order = order++;
+        });
+        saveAppointments();
+    }
+
+    function editAppointment(id) {
+        const appt = appointments.find(a => a.id === id);
+        if (!appt) return;
+        const newTitle = prompt("Termin bearbeiten:", appt.title);
+        if (newTitle === null) return;
+        if (newTitle.trim()) appt.title = newTitle.trim();
+
+        const newDate = prompt("Datum bearbeiten (YYYY-MM-DD):", appt.date);
+        if (newDate !== null && newDate.trim()) appt.date = newDate.trim();
+
+        const newTime = prompt("Uhrzeit bearbeiten (HH:MM):", appt.time);
+        if (newTime !== null && newTime.trim()) appt.time = newTime.trim();
+
+        saveAppointments();
+        renderAppointments();
+    }
+
+    function softDeleteAppointment(id) {
+        const toDeleteIds = new Set([id]);
+        appointments.forEach(a => {
+            if (a.parentId === id) toDeleteIds.add(a.id);
+        });
+        const removed = appointments.filter(a => toDeleteIds.has(a.id) && !a.parentId);
+        if (removed.length > 0) {
+            apptTrash.push(...removed);
+            saveApptTrash();
+        }
+        appointments = appointments.filter(a => !toDeleteIds.has(a.id));
+        saveAppointments();
+        renderAppointments();
+    }
+
+    function renderApptTrashList() {
+        if (apptTrash.length === 0) {
+            apptTrashList.innerHTML = "<em>Noch keine Termine im Mülleimer.</em>";
+            return;
+        }
+        const ul = document.createElement("ul");
+        apptTrash.forEach(a => {
+            const li = document.createElement("li");
+            li.textContent = `${a.title} (${a.date} ${a.time})`;
+            ul.appendChild(li);
+        });
+        apptTrashList.innerHTML = "";
+        apptTrashList.appendChild(ul);
+    }
+
+    apptDots.forEach(dot => {
+        dot.addEventListener("click", () => {
+            apptDots.forEach(d => d.classList.remove("active"));
+            dot.classList.add("active");
+        });
+    });
+
+    apptForm.addEventListener("submit", handleAddAppointment);
+
+    apptList.addEventListener("dragover", e => {
+        e.preventDefault();
+        const draggableElements = [...apptList.querySelectorAll(".appointment-item:not(.dragging)")];
+        const afterElement = draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = e.clientY - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return {offset, element: child};
+            } else {
+                return closest;
+            }
+        }, {offset: Number.NEGATIVE_INFINITY, element: null}).element;
+        const draggable = document.querySelector(".appointment-item.dragging");
+        if (!draggable) return;
+        if (afterElement == null) {
+            apptList.appendChild(draggable);
+        } else {
+            apptList.insertBefore(draggable, afterElement);
+        }
+    });
+
+    // Termine-Mülleimer
+    apptTrashZone.addEventListener("dragover", e => {
+        e.preventDefault();
+        apptTrashZone.classList.add("drag-over");
+    });
+    apptTrashZone.addEventListener("dragleave", () => {
+        apptTrashZone.classList.remove("drag-over");
+    });
+    apptTrashZone.addEventListener("drop", e => {
+        e.preventDefault();
+        apptTrashZone.classList.remove("drag-over");
+        if (!draggedApptId) return;
+        softDeleteAppointment(draggedApptId);
+        draggedApptId = null;
+    });
+    apptTrashZone.addEventListener("click", () => {
+        apptTrashList.style.display = apptTrashList.style.display === "none" ? "block" : "none";
+    });
+
+    // --------------- Lexikon ---------------
+    const LEX_COLORS = [
+        "#ffeaa7","#fab1a0","#ff7675","#fd79a8","#a29bfe",
+        "#74b9ff","#81ecec","#55efc4","#ffeaa7","#fdcb6e"
+    ];
+
+    function setupLexColors() {
+        lexColorsContainer.innerHTML = "";
+        LEX_COLORS.forEach((color, idx) => {
+            const dot = document.createElement("div");
+            dot.className = "lex-color-dot";
+            if (idx === 0) dot.classList.add("active");
+            dot.style.background = color;
+            dot.dataset.color = color;
+            dot.addEventListener("click", () => {
+                document.querySelectorAll(".lex-color-dot").forEach(d => d.classList.remove("active"));
+                dot.classList.add("active");
+            });
+            lexColorsContainer.appendChild(dot);
+        });
+    }
+
+    function createLexEntry(word, color, parentId = null) {
+        const maxOrder = lexiconEntries.reduce((m, e) => Math.max(m, e.order || 0), 0);
+        return {
+            id: Date.now().toString() + Math.random().toString(16).slice(2),
+            word: word.trim(),
+            color,
+            date: getTodayKey(),
+            done: false,
+            order: maxOrder + 1,
+            count: 1,
+            parentId,
+            collapsed: false
+        };
+    }
+
+    function handleAddLex(e) {
+        e.preventDefault();
+        const word = lexWordInput.value.trim();
+        if (!word) return;
+        const activeDot = document.querySelector(".lex-color-dot.active") || lexColorsContainer.firstChild;
+        const color = activeDot.dataset.color;
+        const entry = createLexEntry(word, color, null);
+        lexiconEntries.push(entry);
+        saveLexicon();
+        renderLexicon();
+        lexForm.reset();
+        document.querySelectorAll(".lex-color-dot").forEach((d,i) => d.classList.toggle("active", i===0));
+        lexWordInput.focus();
+    }
+
+    function addLexSubEntry(parentId) {
+        const parent = lexiconEntries.find(e => e.id === parentId);
+        if (!parent) return;
+        const word = prompt("Unter-Eintrag für \"" + parent.word + "\" eingeben:");
+        if (!word || !word.trim()) return;
+        const entry = createLexEntry(word.trim(), parent.color, parentId);
+        lexiconEntries.push(entry);
+        parent.collapsed = false;
+        saveLexicon();
+        renderLexicon();
+    }
+
+    function renderLexicon() {
+        lexEntriesContainer.innerHTML = "";
+        const sorted = lexiconEntries.slice().sort((a,b) => (a.order || 0) - (b.order || 0));
+
+        const term = (lexSearchInput.value || "").trim().toLowerCase();
+
+        function passesFilter(entry) {
+            if (!term) return true;
+            return entry.word.toLowerCase().includes(term);
+        }
+
+        function renderLexEntry(entry, container, isSub = false) {
+            if (!passesFilter(entry) && !isSub) {
+                // Wenn der Parent nicht passt, aber evtl. ein Child passt,
+                // rendern wir den Parent trotzdem und filtern Kinder separat
+                const anyChildMatches = sorted.some(e => e.parentId === entry.id && passesFilter(e));
+                if (!anyChildMatches) return;
+            }
+
+            const div = document.createElement("div");
+            div.className = "lex-entry";
+            if (isSub) {
+                div.style.marginLeft = "1rem";
+                div.style.cursor = "default";
+            } else {
+                div.draggable = true;
+            }
+            div.dataset.id = entry.id;
+            div.style.background = entry.color + "20";
+
+            if (!isSub) {
+                div.addEventListener("dragstart", () => {
+                    draggedLexId = entry.id;
+                    div.classList.add("dragging");
+                });
+                div.addEventListener("dragend", () => {
+                    draggedLexId = null;
+                    div.classList.remove("dragging");
+                    recalcLexOrderFromDom();
+                });
+            }
+
+            const main = document.createElement("div");
+            main.className = "lex-entry-main";
+
+            const wordLine = document.createElement("div");
+            wordLine.className = "lex-word-line";
+
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = !!entry.done;
+            cb.addEventListener("change", () => {
+                entry.done = cb.checked;
+                saveLexicon();
+                wordSpan.style.textDecoration = cb.checked ? "line-through" : "none";
+            });
+
+            const wordSpan = document.createElement("span");
+            wordSpan.className = "lex-word";
+            wordSpan.textContent = entry.word;
+            if (entry.done) wordSpan.style.textDecoration = "line-through";
+
+            if (!isSub) {
+                const hasChildren = sorted.some(e => e.parentId === entry.id);
+                if (hasChildren) {
+                    const toggle = document.createElement("span");
+                    toggle.className = "toggle-children";
+                    toggle.textContent = entry.collapsed ? "▶" : "▼";
+                    toggle.title = "Unter-Einträge ein-/ausklappen";
+                    toggle.addEventListener("click", (ev) => {
+                        ev.stopPropagation();
+                        entry.collapsed = !entry.collapsed;
+                        saveLexicon();
+                        renderLexicon();
+                    });
+                    wordLine.appendChild(toggle);
+                }
+            }
+
+            wordLine.appendChild(cb);
+            wordLine.appendChild(wordSpan);
+
+            const meta = document.createElement("div");
+            meta.className = "lex-meta";
+
+            const dateSpan = document.createElement("span");
+            dateSpan.textContent = entry.date;
+
+            const countSpan = document.createElement("span");
+            countSpan.className = "lex-count";
+            countSpan.textContent = "x" + (entry.count || 1);
+            countSpan.title = "Wie oft wiederholt?";
+            countSpan.addEventListener("click", () => {
+                const newVal = prompt("Wie oft hast du dieses Wort wiederholt?", entry.count || 1);
+                if (!newVal) return;
+                const num = parseInt(newVal, 10);
+                if (isNaN(num) || num <= 0) return;
+                entry.count = num;
+                countSpan.textContent = "x" + num;
+                saveLexicon();
+            });
+
+            meta.appendChild(dateSpan);
+            meta.appendChild(countSpan);
+
+            main.appendChild(wordLine);
+            main.appendChild(meta);
+
+            const actions = document.createElement("div");
+            actions.className = "lex-actions";
+
+            const btnEdit = document.createElement("button");
+            btnEdit.type = "button";
+            btnEdit.textContent = "✏️";
+            btnEdit.title = "Eintrag bearbeiten";
+            btnEdit.addEventListener("click", () => editLexEntry(entry.id));
+
+            const btnSub = document.createElement("button");
+            btnSub.type = "button";
+            btnSub.textContent = "+";
+            btnSub.title = "Unter-Eintrag hinzufügen";
+
+            actions.appendChild(btnEdit);
+            if (!isSub) actions.appendChild(btnSub);
+
+            div.appendChild(main);
+            div.appendChild(actions);
+            container.appendChild(div);
+
+            if (!isSub) {
+                btnSub.addEventListener("click", () => addLexSubEntry(entry.id));
+            }
+
+            if (!isSub) {
+                const children = sorted.filter(e => e.parentId === entry.id && passesFilter(e));
+                if (children.length > 0 && !entry.collapsed) {
+                    children.forEach(child => renderLexEntry(child, container, true));
+                }
+            }
+        }
+
+        sorted.filter(e => !e.parentId).forEach(entry => {
+            renderLexEntry(entry, lexEntriesContainer, false);
+        });
+    }
+
+    function recalcLexOrderFromDom() {
+        const items = lexEntriesContainer.querySelectorAll(".lex-entry");
+        let order = 1;
+        items.forEach(div => {
+            const id = div.dataset.id;
+            const entry = lexiconEntries.find(e => e.id === id);
+            if (entry && !entry.parentId) {
+                entry.order = order++;
+            }
+        });
+        saveLexicon();
+    }
+
+    function editLexEntry(id) {
+        const entry = lexiconEntries.find(e => e.id === id);
+        if (!entry) return;
+        const newWord = prompt("Lexikon-Eintrag bearbeiten:", entry.word);
+        if (newWord === null) return;
+        if (!newWord.trim()) return;
+        entry.word = newWord.trim();
+        saveLexicon();
+        renderLexicon();
+    }
+
+    lexEntriesContainer.addEventListener("dragover", e => {
+        e.preventDefault();
+        const draggableElements = [...lexEntriesContainer.querySelectorAll(".lex-entry:not(.dragging)")];
+        const afterElement = draggableElements.reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = e.clientY - box.top - box.height / 2;
+            if (offset < 0 && offset > closest.offset) {
+                return {offset, element: child};
+            } else {
+                return closest;
+            }
+        }, {offset: Number.NEGATIVE_INFINITY, element: null}).element;
+        const draggable = document.querySelector(".lex-entry.dragging");
+        if (!draggable) return;
+        if (afterElement == null) {
+            lexEntriesContainer.appendChild(draggable);
+        } else {
+            lexEntriesContainer.insertBefore(draggable, afterElement);
+        }
+    });
+
+    // --------------- Puzzle Bild Upload ---------------
+    puzzleUploadBtn.addEventListener("click", () => {
+        puzzleImageInput.click();
+    });
+
+    puzzleImageInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const dataUrl = ev.target.result;
+            try {
+                localStorage.setItem(STORAGE_KEY_PUZZLE_IMAGE_DATA, dataUrl);
+            } catch (err) {
+                console.warn("Konnte das Bild nicht im localStorage speichern:", err);
+            }
+            applyPuzzleBackground();
+            updateTodaySnapshot();
+        };
+        reader.readAsDataURL(file);
+    });
+
+    // --------------- Events allgemein ---------------
+    form.addEventListener("submit", handleAddTask);
+    notes.addEventListener("input", saveNotes);
+
+    flowerBox.addEventListener("click", openFlowerHistory);
+    flowerClose.addEventListener("click", () => {
+        flowerHistory.style.display = "none";
+    });
+
+    lexButton.addEventListener("click", () => {
+        lexOverlay.style.display = "flex";
+    });
+    lexClose.addEventListener("click", () => {
+        lexOverlay.style.display = "none";
+    });
+    lexForm.addEventListener("submit", handleAddLex);
+    lexSearchInput.addEventListener("input", renderLexicon);
+
+    // ---------------- Init ----------------
+    updateDate();
+checkDayChange();
+loadData();
+applyPuzzleBackground();
+setupLexColors();
+renderAll();
+
+// 🔻 HIER EINFÜGEN 🔻
+window.addEventListener("beforeunload", () => {
+    saveTasks();
+    saveTrashTasks();
+    saveAppointments();
+    saveApptTrash();
+    saveLexicon();
+    saveNotes();
+    updateTodaySnapshot();
+});
+// 🔺 HIER EINFÜGEN 🔺
+
+})();
+</script>
